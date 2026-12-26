@@ -1,11 +1,10 @@
 {
   "paletteLabel": "DWD Weather Warnings",
-
   "label": {
     "defaultName": "DWD Weather Warnings",
     "name": "Name",
     "dataset": "Dataset",
-    "warncells": "Warncell ID(s)",
+    "warncells": "Warncell ID",
     "areaNameMatch": "Name fallback",
     "extraAreaNames": "Additional area names",
     "activeOnly": "Only active & future",
@@ -14,37 +13,29 @@
     "fetchOnDeploy": "Fetch on deploy",
     "diag": "Diagnostics"
   },
-
   "ui": {
     "datasetTip": "Choose spatial resolution: COMMUNEUNION (finer) or DISTRICT (coarser).",
     "datasetCommuneunion": "COMMUNEUNION_CELLS_STAT (finer, recommended)",
     "datasetDistrict": "DISTRICT_CELLS_STAT (coarser)",
-
     "warncellsPlaceholder": "e.g. 105315000",
     "warncellsTip": "Filter by specific WARNCELLID. Leave empty to keep all warnings.",
     "warncellsLinkText": "Open list of DWD Warncell-IDs",
-
     "areaNameMatchLabel": "Allow area name matching (areaDesc)",
-    "areaNameMatchTip": "If enabled and names are configured below, alerts are also kept when areaDesc contains one of the names (case-insensitive).",
-
-    "extraAreaNamesPlaceholder": "e.g. Köln, Düsseldorf, Deutz",
-    "extraAreaNamesTip": "Comma-separated list. Filter uses Warncell match OR name match in areaDesc.",
-
+    "areaNameMatchTip": "Exact full area name comparison (case-insensitive).",
+    "extraAreaNamesPlaceholder": "e.g. Stadt Bedburg, Düsseldorf-Mitte/West",
+    "extraAreaNamesTip": "Comma-separated full area names. Warncell match OR exact area name.",
     "activeOnlyLabel": "Only active & future alerts",
     "activeOnlyTip": "Filters out alerts that already expired.",
-
-    "staleAllowLabel": "Allow stale data",
-    "staleAllowTip": "Allow fallback to newest directory file when _LATEST_ returns 404. If disabled, the node will error in this case.",
-
+    "staleAllowLabel": "Provide last valid snapshot on status output",
+    "staleAllowTip": "No message on warning output during errors. Status output reports STALE with cached data or ERROR.",
     "autoRefreshTip": "Interval for automatic fetches in seconds. 0 = disabled.",
-
     "fetchOnDeployLabel": "Fetch on deploy",
     "fetchOnDeployTip": "Trigger an initial fetch immediately after deploy.",
-
     "diagLabel": "Diagnostics",
-    "diagTip": "Enable additional diagnostic log messages in the Node-RED log."
+    "diagTip": "Enable additional diagnostic log messages in the Node-RED log.",
+    "outputWarnings": "Valid weather warnings",
+    "outputStatus": "Data status / diagnostics"
   },
-
   "runtime": {
     "statusLoading": "loading…",
     "statusReady": "ready",
@@ -54,8 +45,8 @@
     "statusNone": "no warnings",
     "statusCount": "__count__ warnings",
     "messageNoWarnings": "No active DWD weather warnings for this warncell.",
-
-    "errorStaleNotAllowed": "Stale data not allowed (LATEST 404 → directory fallback).",
-    "errorFetch": "Error fetching DWD warnings: __error__"
+    "errorFetch": "Error fetching DWD warnings: __error__",
+    "messageStale": "DWD fetch failed: last valid snapshot, no current all-clear.",
+    "messageUnavailable": "No reliable DWD warning data available."
   }
 }

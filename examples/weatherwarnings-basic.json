@@ -9,7 +9,7 @@
     "type": "comment",
     "z": "wwex1",
     "name": "DWD Weather Warnings - Basic Example",
-    "info": "Demonstrates basic usage of the DWD Weatherwarnings node:\n\n- manual trigger via Inject\n- configure dataset + warncell ID\n- view resulting alerts in Debug",
+    "info": "Manual trigger; valid warning output (1) and availability/diagnostics (2). Both datasets are queried automatically. Configure a 9-digit Warncell ID or leave blank for nationwide alerts.",
     "x": 360,
     "y": 60,
     "wires": []
@@ -25,7 +25,7 @@
       }
     ],
     "repeat": "",
-    "once": true,
+    "once": false,
     "onceDelay": 0.2,
     "topic": "",
     "payloadType": "date",
@@ -42,32 +42,48 @@
     "type": "dwd-weatherwarnings",
     "z": "wwex1",
     "name": "",
-    "dataset": "COMMUNEUNION_CELLS_STAT",
-    "warncellId": "",
-    "onlyActive": true,
-    "allowStale": true,
     "autoRefresh": 0,
-    "fetchOnDeploy": true,
+    "fetchOnDeploy": false,
     "diag": false,
     "x": 400,
     "y": 140,
     "wires": [
       [
         "ww_debug"
+      ],
+      [
+        "ww_status"
       ]
-    ]
+    ],
+    "warncells": "805362004",
+    "activeOnly": true,
+    "staleAllow": true,
+    "areaNameMatch": false,
+    "extraAreaNames": ""
   },
   {
     "id": "ww_debug",
     "type": "debug",
     "z": "wwex1",
-    "name": "warnings",
+    "name": "valid warnings",
     "active": true,
     "tosidebar": true,
-    "complete": "payload",
-    "targetType": "msg",
+    "complete": "true",
+    "targetType": "full",
     "x": 650,
     "y": 140,
+    "wires": []
+  },
+  {
+    "id": "ww_status",
+    "type": "debug",
+    "z": "wwex1",
+    "name": "availability / status",
+    "active": true,
+    "complete": "_meta",
+    "targetType": "msg",
+    "x": 680,
+    "y": 220,
     "wires": []
   }
 ]

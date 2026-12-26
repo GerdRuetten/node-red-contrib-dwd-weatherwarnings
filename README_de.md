@@ -1,190 +1,112 @@
 # node-red-contrib-dwd-weatherwarnings
 
-Ein Node-RED-Node für die **offiziellen DWD-Wetterwarnungen** (Deutscher Wetterdienst · WARN_L).  
-Der Node lädt die aktuellen XML-Feeds, wertet die relevanten Informationen aus und stellt eine strukturierte
-JSON-Ausgabe bereit – ideal für Dashboards, Benachrichtigungen und Automatisierungen.
+Node-RED-Node für offizielle DWD-Wetterwarnungen (CAP).
+[English](README.md) | Deutsch
 
----
+## Installation
 
-## ✨ Features
+Node.js >=18, Node-RED >=3. Installation über den Palette Manager oder im
+Node-RED-Benutzerverzeichnis:
 
-- Nutzung der offiziellen **DWD WARN_L** Wetterwarnungsdaten
-- Unterstützung mehrerer WARN_L-Datasets (z. B. Communeunion- oder Kreis-Zellen)
-- Filterung nach **Warncell-ID** (einzelne Region/Zelle)
-- Optional: **alle aktiven Warnungen für Deutschland**
-- Optionaler **Stale-Modus** (letzte gültige Daten bei Fehlern)
-- Unterstützung für automatische Aktualisierung (Auto-Refresh)
-- Option **„Beim Deploy abrufen“**
-- Vollständige Unterstützung für **i18n** (Deutsch / Englisch, inkl. Hilfe & Status)
-- Passt in das gemeinsame Konzept der DWD-Nodes (Pollen, Vorhersage, Regenradar)
-
----
-
-## 📦 Installation
-
-Im Node-RED Benutzerverzeichnis (typisch `~/.node-red`):
-
-```bash
+```sh
 npm install node-red-contrib-dwd-weatherwarnings
 ```
 
-Oder über den Node-RED Paletten-Manager:
+**Update auf 1.4.0:** Bestehende Warnungs-Flows können weiterhin Ausgang 1 nutzen.
+Für die Überwachung der Datenverfügbarkeit steht der neue zweite Ausgang zur Verfügung.
+Vor dem Update produktiver Flows bitte die folgenden Migrationshinweise beachten.
 
-1. Node-RED Editor öffnen
-2. Menü → **Palette verwalten**
-3. Tab **Installieren**
-4. Nach **`node-red-contrib-dwd-weatherwarnings`** suchen
-5. **Installieren** klicken
+## Konfiguration
 
----
+- Eine neunstellige Warncell-ID pro Node. Leer = bundesweit, sofern kein Namensfilter aktiv ist.
+  [Offizielle Warncell-IDs](https://www.dwd.de/DE/leistungen/opendata/help/warnungen/cap_warncellids_csv.html).
+- Optionaler Namensabgleich: vollständige, exakte Gebietsnamen, kommasepariert,
+  z. B. `Stadt Bedburg`, `Düsseldorf-Mitte/West`; ID ODER Name.
+- Nur aktive & zukünftige Warnungen: abgelaufene Warnungen werden verworfen. CAP-Warnungen
+  ohne Ablaufzeitpunkt bleiben erhalten, solange sie im aktuellen gültigen STATUS-Bestand
+  enthalten sind (`end: null`). Ungültige angegebene Ablaufzeiten gelten als Datenfehler.
+- Stale erlauben: letzten gültigen Stand bei Ausfall am zweiten Ausgang bereitstellen.
+- Auto-Refresh in Sekunden (0 = aus). Empfehlung 120–300 Sekunden.
+- Abruf beim Deploy, Diagnose-Logs.
 
-## 🔧 Konfiguration
+Eingehende Nachrichten lösen eine Aktualisierung aus. Optionale Overrides:
+`msg.warncell` (auch `warncells`, `warncellId`), `msg.areaNameMatch`,
+`msg.extraAreaNames`, `msg.activeOnly` (auch `onlyActive`),
+`msg.staleAllow` (auch `allowStale`), `msg.lang` (de/en) und
+`msg.forceRefresh` (true überspringt den Cache; bereits laufende Abfragen werden geteilt).
+Andere Nachrichtenfelder wie topic und _msgid bleiben erhalten.
 
-### Name
-Optionaler Anzeigename für den Node.
+## Ausgänge und Migration von 1.3.x
 
-### Warncell-ID
-Optionale ID der Warnzelle, um die Ausgabe auf eine Region zu begrenzen.  
-Wenn leer und entsprechend konfiguriert, kann der Node alle Warnungen eines Datasets liefern.
+**Ausgang 1 – gültige Wetterwarnungen:** bisherige erfolgreiche Ausgabestruktur bleibt:
+`msg.payload.region` (name, id, lastUpdate, warningCount), `msg.payload.warnings`,
+`msg.alerts` (normalisierte CAP-Daten), `msg._meta`.
+Eine bestätigte leere Warnliste hat `payload.noWarnings === true`.
+Warnungen enthalten die bisherigen Felder (unter anderem name, type, level,
+headline, description, instruction, start/end, parameters, color, identifier,
+dataset, filterWarncellId) sowie zusätzliche CAP-Metadaten.
 
-### Nur aktive Warnungen
-Filtert abgelaufene Warnungen heraus und liefert nur Warnungen, die aktuell gültig sind.
+**Ausgang 2 – Datenstatus / Diagnose:** alle Zustände.
 
-### Stale-Daten erlauben
-Wenn aktiviert, kann der Node beim Auftreten eines Fehlers (z. B. Netzwerkproblem, DWD nicht erreichbar)
-die zuletzt erfolgreich abgerufenen Warnungen zurückgeben.  
-Ein Metadatenfeld kennzeichnet die Daten dann als „stale“.
+| _meta.state | _meta.valid | Ausgang 1 | Ausgang 2 |
+|---|---|---|---|
+| OK | true | bestätigte Entwarnung | gültige Daten |
+| WARNING | true | gültige Warnungen | gültige Daten |
+| STALE | false | keine Nachricht | letzter gültiger Stand, wenn erlaubt |
+| ERROR | false | keine Nachricht | kein verlässlicher vollständiger Stand |
 
-### Beim Deploy abrufen
-Führt kurz nach dem Deploy einen initialen Abruf durch.
+**Eine leere Liste am zweiten Ausgang ist keine Entwarnung.**
+Für Warnungen/Entwarnungen in Home Assistant Ausgang 1 verwenden bzw. am
+zweiten Ausgang zwingend `_meta.valid === true` prüfen.
+Bei Fehlern ist `payload.noWarnings` null; ohne verfügbaren Cache sind
+`_meta.total` und `payload.region.warningCount` null.
+STALE zeigt den zuletzt erfolgreichen Beobachtungsstand (ggf. inzwischen abgelaufene Warnungen).
+Ein alter Cache mit null Warnungen bestätigt keine aktuelle Entwarnung.
 
-### Auto-Aktualisierung (Sek.)
-- `0` → deaktiviert (Abruf nur bei eingehenden Nachrichten)
-- `> 0` → periodische Aktualisierung
+`_meta.fetchedAt` bleibt beim Cache unverändert. `lastSuccessAt`, `attemptedAt`,
+`checkedAt`, `ageSeconds` sowie `datasets` (Erfolg, Quellenzeit, Fehler, Fallback)
+erlauben die Überwachung. `snapshotDatasets` beschreibt die verwendete Momentaufnahme.
+`partialAlerts` enthält bei Teilausfall positive Beobachtungen aus erfolgreich
+gelesenen Datensätzen. Diese zeigen keine vollständige Warnlage.
 
-### Diagnose
-Aktiviert erweiterte Logausgaben im Node-RED-Log – hilfreich bei der Inbetriebnahme und Fehlersuche.
+Bestehende Verbindungen an Ausgang 1 bleiben kompatibel für gültige Daten.
+**Bei Ausfällen bleibt dieser Ausgang bewusst stumm.** Statusüberwachung
+separat an Ausgang 2 anschließen. Alte Teilstring-Namensfilter durch exakte Namen
+oder Warncell-IDs ersetzen. Cache nur im Arbeitsspeicher, nicht über Neustarts hinweg.
 
----
+## Technische Datenquelle
 
-## 🔌 Eingänge
+Beide DWD CAP STATUS-Produkte (COMMUNEUNION und DISTRICT) werden gemeinsam parallel
+abgerufen und für 60 Sekunden im Runtime-Cache gehalten. Fehler-Caching: 15 Sekunden.
+Gleichzeitige Abrufe teilen sich eine Anfrage pro Datensatz. Timeout 10 Sekunden,
+eine Wiederholung bei temporären Fehlern. LATEST wird anhand Last-Modified auf
+Aktualität geprüft; bei fehlendem/veraltetem Zeitstempel oder HTTP 404 wird die
+neueste datierte STATUS-Datei gesucht. Maximales Quellenalter: 30 Minuten.
+Wenn einer der beiden Datensätze nicht vollständig gültig ist, wird keine
+Entwarnung ausgegeben. Ein vollständig erfolgreicher leerer Stand ersetzt hingegen
+den alten Stand. Nur Actual/Public Alert und Update werden verarbeitet; Referenzen,
+Cancel und AllClear werden defensiv berücksichtigt. Dubletten anhand Sender/Identifier
+werden entfernt.
 
-Jede eingehende Nachricht löst, abhängig von der Konfiguration, einen Aktualisierungsversuch der Warnungen aus,
-sofern nicht gerade eine Auto-Aktualisierung läuft.
+[DWD-Verarbeitungshinweise](https://www.dwd.de/DE/leistungen/opendata/help/warnungen/cap_dwd_implementation_notes_de_pdf.pdf?__blob=publicationFile&v=5),
+[DWD CAP OpenData](https://opendata.dwd.de/weather/alerts/cap/).
+Der Node ergänzt die offiziellen Warnkanäle und ersetzt sie nicht.
 
-Der Inhalt der Eingangs-Nachricht wird nicht ausgewertet; sie dient ausschließlich als Trigger.
+## Entwicklung und Release
 
----
-
-## 📤 Ausgänge
-
-Der Node stellt die Daten in `msg.payload` bereit.  
-Eine typische Struktur kann so aussehen:
-
-```json
-{
-  "dataset": "COMMUNEUNION_CELLS_STAT",
-  "warncellId": "105340000",
-  "alerts": [
-    {
-      "identifier": "2.49.0.0.276.0.DWD.PVW.18594476",
-      "onset": "2025-10-28T10:00:00Z",
-      "expires": "2025-10-28T18:00:00Z",
-      "severity": "moderate",
-      "event": "Wind",
-      "headline": "Windwarnung",
-      "description": "Es besteht Gefahr durch kräftige Böen.",
-      "instruction": "Lose Gegenstände im Freien sichern.",
-      "area": {
-        "name": "Rhein-Erft-Kreis",
-        "code": "105340000"
-      }
-    }
-  ],
-  "_meta": {
-    "url": "https://opendata.dwd.de/weather/alerts/...xml",
-    "count": 1,
-    "stale": false,
-    "fetchedAt": "2025-10-28T09:45:00Z"
-  }
-}
+```sh
+npm ci --ignore-scripts
+npm test
+npm audit --omit=dev
+npm pack --dry-run --ignore-scripts
 ```
 
-Die exakte Struktur kann je nach Implementierung leicht abweichen, folgt aber immer dem Muster:
+Automatisierte Regressionstests verwenden simulierte HTTP-Antworten mit echter ZIP-
+und XML-Verarbeitung. Vor produktiver Nutzung Live-Test und Node-RED-Testinstanz nutzen.
+Beispiel-Flow: `examples/weatherwarnings-basic.json`.
+GitHub Actions testet unterstützte Node-Versionen und überprüft vor Veröffentlichung
+eines explizit gepushten Versionstags Version, Lockfile und Abhängigkeiten.
+Vorabversionen werden mit dem npm-Dist-Tag `next` veröffentlicht. Versionsbump
+pusht nicht mehr automatisch.
 
-- gewähltes Dataset und ggf. Warncell-ID
-- ein `alerts`-Array mit den Warnobjekten
-- ein `_meta`-Block mit technischen Details
-
----
-
-## 🔎 Statusanzeigen
-
-Der Node nutzt den Statusindikator im Node-RED Editor:
-
-- **lade…** – Abruf läuft
-- **bereit** – wartend / Leerlauf
-- **ok** – Warnungen erfolgreich aktualisiert
-- **Fehler** – Fehler beim Abrufen oder Verarbeiten
-- **stale** – es werden zwischengespeicherte (stale) Warnungen ausgegeben
-
-Alle Texte sind lokalisiert.
-
----
-
-## 🌍 Internationalisierung (i18n)
-
-Die Übersetzungen werden über die Node-RED i18n-Struktur bereitgestellt:
-
-- Englisch:
-    - `nodes/locales/en-US/dwd-weatherwarnings.json`
-    - `nodes/locales/en-US/dwd-weatherwarnings.html`
-- Deutsch:
-    - `nodes/locales/de/dwd-weatherwarnings.json`
-    - `nodes/locales/de/dwd-weatherwarnings.html`
-
-Die Sprache des Editors bzw. die Browsersprache steuert, welche Inhalte angezeigt werden.
-
----
-
-## 🧪 Beispiel-Flow
-
-Beispiel-Flow:
-
-```text
-examples/weatherwarnings-basic.json
-```
-
-Import:
-
-1. Node-RED Menü → **Importieren**
-2. **Zwischenablage** auswählen
-3. JSON einfügen
-4. **Importieren** klicken
-
-Der Flow zeigt:
-
-- manuellen Trigger per Inject-Node
-- Konfiguration von Dataset und Warncell-ID
-- Ausgabe der Warnungen über einen Debug-Node
-
----
-
-## 🗺️ Roadmap
-
-Geplante Erweiterungen:
-
-- Zusätzliche Filter (z. B. nach Schweregrad)
-- Beispiel-Dashboards
-- Kombination mit Vorhersage- und Regenradar-Daten
-- Optionales Monitoring / Metriken
-
----
-
-## ⚖️ Lizenz
-
-MIT © 2025 Gerd Rütten
-
----
-
-> ⚠️ **node-red-contrib-dwd-weatherwarnings** — bringt die offiziellen DWD-Wetterwarnungen direkt in deine Node-RED-Flows.
+MIT © 2025 Gerd Rütten | [Änderungsprotokoll](CHANGELOG.md)

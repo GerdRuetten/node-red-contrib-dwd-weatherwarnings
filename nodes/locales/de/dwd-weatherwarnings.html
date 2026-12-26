@@ -1,113 +1,32 @@
 <script type="text/html" data-help-name="dwd-weatherwarnings">
-    <p>
-        Der Node <b>DWD-Wetterwarnungen</b> ruft offizielle CAP-Wetterwarnungen des
-        Deutschen Wetterdienstes (DWD) über die OpenData-Schnittstelle ab.
-    </p>
-
+    <p>Offizielle DWD CAP-Wetterwarnungen aus beiden STATUS-Datensätzen
+    COMMUNEUNION und DISTRICT. Der gemeinsame Cache reduziert die Zahl der Abrufe.</p>
     <h3>Konfiguration</h3>
-    <dl>
-        <dt>Name</dt>
-        <dd>
-            Optionaler Anzeigename im Node-RED-Editor. Wenn leer, wird eine
-            Standardbezeichnung verwendet.
-        </dd>
-
-        <dt>Warncell-ID</dt>
-        <dd>
-            Eine <code>WARNCELLID</code>-Wert, um die CAP-Daten zu filtern.
-            Wird dieses Feld leer gelassen, werden grundsätzlich alle Warnungen
-            des gewählten Datasets betrachtet.
-        </dd>
-
-        <dt>Name-Fallback / Zusätzliche Gebietsnamen</dt>
-        <dd>
-            Ist der Name-Fallback aktiv und sind zusätzliche Gebietsnamen hinterlegt,
-            behält der Node auch Warnungen, deren <code>areaDesc</code> einen der
-            konfigurierten Namen enthält (Groß-/Kleinschreibung egal).
-            Das ist hilfreich, wenn Warncell-IDs allein nicht ausreichen oder wenn
-            man auf bestimmte Stadt-/Regionsnamen filtern möchte.
-        </dd>
-
-        <dt>Nur aktive &amp; zukünftige</dt>
-        <dd>
-            Wenn diese Option aktiv ist, werden abgelaufene Warnungen verworfen.
-            Es bleiben nur Warnungen übrig, die aktuell gültig sind oder in der Zukunft beginnen.
-        </dd>
-
-        <dt>Stale erlauben</dt>
-        <dd>
-            Steuert das Verhalten, wenn die Datei <code>_LATEST</code> nicht verfügbar ist
-            (HTTP-Status 404).
-            Ist die Option aktiviert, versucht der Node auf die neueste CAP-Datei im
-            entsprechenden Verzeichnis zurückzufallen.
-            Ist sie deaktiviert, wird in diesem Fall ein Fehler ausgelöst.
-        </dd>
-
-        <dt>Auto-Refresh (Sek.)</dt>
-        <dd>
-            Optionales Intervall in Sekunden für automatische Aktualisierungen.
-            Der Wert <code>0</code> deaktiviert den automatischen Abruf.
-        </dd>
-
-        <dt>Beim Deploy abrufen</dt>
-        <dd>
-            Wenn aktiv, führt der Node unmittelbar nach dem Deploy einen ersten Abruf durch.
-        </dd>
-
-        <dt>Diagnose-Logs</dt>
-        <dd>
-            Schreibt zusätzliche Diagnose-Informationen ins Node-RED-Log.
-            Hilfreich bei der Fehlersuche (z. B. URL, CAP-Parsing, Filterlogik).
-        </dd>
-    </dl>
-
+    <p>Je Node eine neunstellige Warncell-ID konfigurieren. Leer bedeutet bundesweit, sofern kein Namensfilter aktiv ist.
+    Optional kommagetrennte <b>vollständige</b> Gebietsnamen für einen exakten, zusätzlichen Namensabgleich.
+    Aktive &amp; zukünftige Warnungen schließen abgelaufene Warnungen aus.
+    Auto-Refresh in Sekunden (0 = aus). Ein erfolgreicher Cache wird 60 Sekunden verwendet.</p>
     <h3>Eingänge</h3>
-    <p>
-        Jede eingehende Nachricht löst einen Abruf der DWD-CAP-Daten aus.
-        Der Inhalt der Nachricht wird nicht ausgewertet, sie dient nur als Trigger.
-    </p>
-
+    <p>Jede Nachricht löst eine Aktualisierung aus. Optionale Overrides:
+    <code>msg.warncell</code>, <code>msg.areaNameMatch</code>,
+    <code>msg.extraAreaNames</code>, <code>msg.activeOnly</code>,
+    <code>msg.staleAllow</code>, <code>msg.lang</code>,
+    <code>msg.forceRefresh</code> (true überspringt den Cache; laufende Abrufe werden geteilt).</p>
     <h3>Ausgänge</h3>
-    <p>
-        Der Node gibt eine Nachricht mit den gefilterten Warnungen aus:
-    </p>
-    <dl>
-        <dt>msg.payload</dt>
-        <dd>
-            Ein Array vereinfachter Warnobjekte mit Feldern wie:
-            <ul>
-                <li><code>event</code> – Typ der Warnung (Sturm, Starkregen, …)</li>
-                <li><code>desc</code> – Gebiets- bzw. Bereichsbeschreibung</li>
-                <li><code>from</code> – Beginn (effective/onset)</li>
-                <li><code>until</code> – Ende (expires)</li>
-                <li><code>capId</code> – Warncell-ID, falls verfügbar</li>
-            </ul>
-        </dd>
-
-        <dt>msg</dt>
-        <dd>
-            Weitere Metadaten können in zukünftigen Versionen ergänzt werden.
-            Die eigentlichen Daten befinden sich in <code>msg.payload</code>.
-        </dd>
-    </dl>
-
-    <h3>Status</h3>
-    <p>
-        Der Node zeigt seinen Zustand über den Status unterhalb des Nodes an:
-    </p>
-    <ul>
-        <li><b>loading…</b> – CAP-Dokument wird abgerufen</li>
-        <li><b>ready</b> – bereit, wartet auf Eingänge oder Auto-Refresh</li>
-        <li><b>N warnings / N Meldungen</b> – Anzahl der Warnungen nach Filterung</li>
-        <li><b>error / Fehler</b> – beim Abruf oder Parsing ist ein Fehler aufgetreten</li>
-        <li><b>stale (… warnings)</b> – veraltete Daten aus dem Verzeichnis-Fallback</li>
-    </ul>
-
-    <h3>Datenquelle</h3>
-    <p>
-        Die Warnungen werden aus den DWD OpenData CAP-Feeds geladen:
-        <code>https://opendata.dwd.de/weather/alerts/cap/</code>.
-        Details zur Struktur, verfügbaren Datasets und zu den Warncell-IDs finden sich
-        in der offiziellen DWD-OpenData-Dokumentation.
-    </p>
+    <ol>
+        <li><b>Gültige Wetterwarnungen</b>: <code>msg.payload.region</code>,
+        <code>msg.payload.warnings</code>, <code>msg.alerts</code>, <code>msg._meta</code>.
+        Nur vollständige erfolgreiche Abfragen, einschließlich echter Entwarnungen.</li>
+        <li><b>Datenstatus / Diagnose</b>: alle Zustände in <code>msg._meta.state</code>:
+        OK, WARNING, STALE und ERROR. Bei STALE bleibt der letzte gültige Stand
+        erhalten, bei ERROR fehlen verlässliche Daten. <code>msg._meta.valid</code>
+        muss true sein, bevor eine Entwarnung verarbeitet wird.
+        <code>msg._meta.lastSuccessAt</code> und <code>msg._meta.datasets</code> zeigen
+        den letzten Erfolg und die Quellen. Bei Teilausfällen können neue positive
+        Hinweise unter <code>msg._meta.partialAlerts</code> stehen.</li>
+    </ol>
+    <p><b>Hinweis:</b> Bei Abruffehlern bleibt der erste Ausgang stumm.
+    Eine leere Warnliste am Statusausgang ist niemals eine Entwarnung.
+    „Stale erlauben“ steuert den Cache am Statusausgang, nicht den frischen Verzeichnis-Fallback.
+    Cache ist im Arbeitsspeicher und geht bei einem Neustart verloren.</p>
 </script>

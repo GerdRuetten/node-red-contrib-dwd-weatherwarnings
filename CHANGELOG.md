@@ -6,6 +6,32 @@ All notable changes to this project will be documented in this file.
 
 - (none)
 
+## [1.4.0] – 2026-12-26
+
+### Fixed
+- Distinguish a validated empty STATUS snapshot from transport, parsing or incomplete-data failures.
+- Prevent false all-clears and indefinitely repeated warnings after a successful all-clear.
+- Preserve the original timestamp of cached snapshots and re-filter the shared cache per region.
+- Ignore non-public/test/cancellation CAP messages and handle Update references defensively.
+- Exact full-name matching prevents unrelated regions with similar names from matching.
+- Bound HTTP requests, retry transient errors, validate snapshot freshness and ZIP/XML content.
+- Accept CAP warnings without an optional expiration time (e.g. DWD coastal warnings); retain
+  them in fresh STATUS snapshots while rejecting malformed explicit expiry values.
+- Update vulnerable runtime dependencies (adm-zip 0.6.1 and axios 1.23.0).
+
+### Added
+- Shared unfiltered snapshot cache (60 seconds; failed attempts cached for 15 seconds), coalesced concurrent requests.
+- Second output for availability and diagnostics: OK, WARNING, STALE or ERROR.
+- Per-dataset source timestamps, fallback/error information and partial positive alerts.
+- Automated regression tests; CI tests before publishing.
+- Updated localized help and example flow.
+
+### Compatibility
+- Existing first output and successful payload structure retained; output 1 is **silent on failure**.
+- Cached data is available only on output 2. Wire it to a health/status monitor, not an all-clear automation.
+- Explicit area name filters now use full names; use exact Warncell IDs where possible.
+- Removed unused Moment dependencies.
+
 ### [1.3.3] – 2025-11-26
 
 ### Changed
