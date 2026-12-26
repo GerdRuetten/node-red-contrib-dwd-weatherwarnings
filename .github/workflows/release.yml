@@ -6,17 +6,28 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: "22"
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+      - name: Verify OIDC-capable npm version
+        run: |
+          node --version
+          npm --version
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if (a<11 || (a===11 && (b<5 || (b===5 && c<1)))) { console.error("Trusted publishing requires npm >=11.5.1"); process.exit(1); }' "$(npm --version)"
       - name: Verify package version against tag
         run: |
           node -e 'const p=require("./package.json"), l=require("./package-lock.json"); if ("v"+p.version!==process.env.GITHUB_REF_NAME || p.version!==l.version || p.version!==l.packages[""].version) process.exit(1)'
@@ -26,16 +37,14 @@ jobs:
         run: npm test
       - name: Dependency audit
         run: npm audit --omit=dev --audit-level=high
-      - name: Publish to npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm via OIDC
         run: |
           VERSION="$(node -p 'require("./package.json").version')"
           DIST_TAG=latest
           if [[ "$VERSION" == *-* ]]; then DIST_TAG=next; fi
           npm publish --access public --tag "$DIST_TAG" --ignore-scripts
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}

@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 - Second output for availability and diagnostics: OK, WARNING, STALE or ERROR.
 - Per-dataset source timestamps, fallback/error information and partial positive alerts.
 - Automated regression tests; CI tests before publishing.
+- Release automation uses npm Trusted Publishing (OIDC) instead of long-lived tokens.
 - Updated localized help and example flow.
 
 ### Compatibility
